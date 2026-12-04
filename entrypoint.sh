@@ -9,6 +9,7 @@ make image PROFILE="$PROFILE" PACKAGES="$PACKAGES" FILES=/files \
      EXTRA_IMAGE_NAME="${EXTRA_IMAGE_NAME:-shed}" BIN_DIR=/out
 
 cd /out
-ls -1 *.bin *.img 2>/dev/null
+sha256sum ./*.bin ./*.img > sha256sums
+cat sha256sums
 echo "Installed packages:"
 cat ./*.manifest | cut -d' ' -f1 | tr '\n' ' '; echo
