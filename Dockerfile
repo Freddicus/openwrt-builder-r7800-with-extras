@@ -1,36 +1,29 @@
-FROM debian:latest
+# OpenWrt Image Builder for the Netgear R7800 (ipq806x/generic).
+# No compiling: the Image Builder assembles official, signed packages into a
+# custom image in a few minutes. It is x86_64-only; on an ARM host (Raspberry
+# Pi) Docker runs it under emulation (see build.sh).
+FROM --platform=linux/amd64 debian:bookworm-slim
 
-RUN apt-get update
-RUN apt-get install -y build-essential libncursesw5-dev python unzip
+ARG OPENWRT_VERSION=25.12.6
+ARG TARGET=ipq806x/generic
 
-## for apt to be noninteractive
-ENV DEBIAN_FRONTEND noninteractive
-ENV DEBCONF_NONINTERACTIVE_SEEN true
-ENV FORCE_UNSAFE_CONFIGURE 1
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential ca-certificates curl file gawk gettext git \
+      libncurses-dev libssl-dev python3 python3-setuptools rsync \
+      unzip wget xsltproc zlib1g-dev zstd \
+    && rm -rf /var/lib/apt/lists/*
 
-## preesed tzdata, update package index, upgrade packages and install needed software
-RUN echo "tzdata tzdata/Areas select US" > /tmp/preseed.txt; \
-    echo "tzdata tzdata/Zones/US select New_York" >> /tmp/preseed.txt; \
-    debconf-set-selections /tmp/preseed.txt && \
-    # rm /etc/timezone && \
-    # rm /etc/localtime && \
-    apt-get update && \
-    apt-get install -y tzdata
+# Download the Image Builder and verify it against the release's sha256sums.
+WORKDIR /build
+RUN set -eu; \
+    base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${TARGET}"; \
+    tarball="openwrt-imagebuilder-${OPENWRT_VERSION}-$(echo ${TARGET} | tr / -).Linux-x86_64.tar.zst"; \
+    curl -fsSLO "$base/$tarball"; \
+    curl -fsSL "$base/sha256sums" | grep " \*\?$tarball\$" | sed 's/ \*/  /' | sha256sum -c -; \
+    tar --zstd -xf "$tarball" --strip-components=1; \
+    rm "$tarball"
 
-RUN apt-get install -y subversion g++ zlib1g-dev build-essential git python python3 python3-distutils libncurses5-dev gawk gettext unzip file libssl-dev wget libelf-dev ecj fastjar java-propose-classpath rsync
-
-RUN umask 0022
-
-RUN git clone https://git.openwrt.org/openwrt/openwrt.git
-
-WORKDIR "/openwrt"
-
-RUN bash -c "./scripts/feeds update -a"
-RUN bash -c "./scripts/feeds install -a"
-
-COPY "config.properties" "./.config"
-
-COPY "entry.sh" "."
-RUN chmod +x entry.sh
-
-ENTRYPOINT [ "./entry.sh" ]
+COPY packages.txt /build/packages.txt
+COPY entrypoint.sh /build/entrypoint.sh
+ENTRYPOINT ["/build/entrypoint.sh"]
