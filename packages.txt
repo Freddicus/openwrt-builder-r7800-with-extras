@@ -1,0 +1,21 @@
+# Package changes on top of the R7800 defaults for OpenWrt 25.12.
+# One per line; a leading "-" removes a default package. "#" starts a comment.
+
+# Not needed on an access point (no PPPoE WAN)
+-ppp
+-ppp-mod-pppoe
+
+# Full wpad: 802.11k/v and WPA3 (SAE); the default "basic" build lacks them
+-wpad-basic-mbedtls
+wpad-mbedtls
+
+# Band steering between the house router and this AP
+usteer
+luci-app-usteer
+
+# Web UI over HTTPS
+luci
+luci-ssl
+
+# Client counts for the Pi's dashboard (wifi-status.sh runs iwinfo over SSH)
+iwinfo

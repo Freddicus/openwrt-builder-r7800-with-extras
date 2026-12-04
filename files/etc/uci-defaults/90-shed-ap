@@ -1,0 +1,68 @@
+#!/bin/sh
+# First boot: turn a stock R7800 into a wired "dumb" access point on the
+# house LAN. Runs once; OpenWrt deletes it afterwards. Non-secret settings
+# come from /etc/shed-ap.conf (rendered at build time). Secrets (Wi-Fi key,
+# root password, SSH host keys) are NOT in the image: Wi-Fi stays off and
+# the root password is random until apply-site.sh pushes them over SSH.
+[ -f /etc/shed-ap.conf ] || exit 0
+. /etc/shed-ap.conf
+
+uci -q batch <<EOF
+set system.@system[0].hostname='$AP_HOSTNAME'
+set system.@system[0].zonename='$AP_ZONENAME'
+set system.@system[0].timezone='$AP_TIMEZONE'
+set network.lan.proto='static'
+set network.lan.ipaddr='$AP_IP'
+set network.lan.netmask='$AP_NETMASK'
+set network.lan.gateway='$AP_GATEWAY'
+delete network.lan.dns
+delete network.wan
+delete network.wan6
+set dhcp.lan.ignore='1'
+set dhcp.lan.dhcpv6='disabled'
+set dhcp.lan.ra='disabled'
+set dropbear.@dropbear[0].PasswordAuth='off'
+set dropbear.@dropbear[0].RootPasswordAuth='off'
+set usteer.@usteer[0].network='lan'
+set usteer.@usteer[0].local_mode='1'
+set usteer.@usteer[0].ipv6='0'
+set usteer.@usteer[0].syslog='1'
+set usteer.@usteer[0].min_snr='$AP_MIN_SNR'
+EOF
+for d in $AP_DNS; do uci add_list network.lan.dns="$d"; done
+
+# Radios: channel plan, country, 802.11k/v, WPA2/WPA3 mixed. Disabled until
+# apply-site.sh sets the SSID and key.
+[ -s /etc/config/wireless ] || wifi config
+for radio in radio0 radio1 radio2; do
+	band=$(uci -q get wireless.$radio.band) || continue
+	case "$band" in
+		5g) ch=$AP_CH_5G; ht=$AP_HT_5G ;;
+		2g) ch=$AP_CH_2G; ht=$AP_HT_2G ;;
+		*) continue ;;
+	esac
+	uci -q batch <<EOF
+set wireless.$radio.country='$AP_COUNTRY'
+set wireless.$radio.channel='$ch'
+set wireless.$radio.htmode='$ht'
+set wireless.$radio.txpower='$AP_TXPOWER'
+set wireless.$radio.cell_density='0'
+set wireless.$radio.disabled='1'
+set wireless.default_$radio.network='lan'
+set wireless.default_$radio.mode='ap'
+set wireless.default_$radio.encryption='sae-mixed'
+set wireless.default_$radio.ieee80211k='1'
+set wireless.default_$radio.bss_transition='1'
+EOF
+done
+
+uci commit
+
+# An AP doesn't route, hand out addresses or filter.
+for s in dnsmasq odhcpd firewall; do /etc/init.d/$s disable 2>/dev/null; done
+
+# Lock the web UI with a random root password until the real one is applied.
+pw=$(head -c 24 /dev/urandom | base64)
+printf '%s\n%s\n' "$pw" "$pw" | passwd root >/dev/null 2>&1
+
+exit 0
