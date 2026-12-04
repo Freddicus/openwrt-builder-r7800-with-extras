@@ -1,18 +1,31 @@
-name: Docker Image CI
+name: Build R7800 shed AP image
 
 on:
   push:
     branches: [ master ]
   pull_request:
     branches: [ master ]
+  workflow_dispatch:
 
 jobs:
-
   build:
-
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v2
-    - name: Build the Docker image
-      run: docker build . --file Dockerfile --tag freddicus/openwrt-r7800-us-ny:latest
+      - uses: actions/checkout@v4
+      - name: Build image
+        env:
+          # Repo variable (Settings > Secrets and variables > Actions > Variables).
+          # Public keys only; secrets are applied after flashing, never baked in.
+          SSH_AUTHORIZED_KEYS: ${{ vars.SSH_AUTHORIZED_KEYS }}
+        run: sh ./build.sh
+      - name: Checksums
+        run: cd out && sha256sum *.bin *.img | tee sha256sums
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r7800-shed-ap
+          path: |
+            out/*.bin
+            out/*.img
+            out/*.manifest
+            out/sha256sums
+          retention-days: 30
