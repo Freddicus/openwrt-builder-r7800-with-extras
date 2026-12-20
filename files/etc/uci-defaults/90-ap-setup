@@ -1,11 +1,19 @@
 #!/bin/sh
 # First boot: turn a stock R7800 into a wired "dumb" access point on the
-# house LAN. Runs once; OpenWrt deletes it afterwards. Non-secret settings
-# come from /etc/shed-ap.conf (rendered at build time). Secrets (Wi-Fi key,
+# LAN. Runs once; OpenWrt deletes it afterwards. Non-secret settings come
+# from /etc/ap.conf (copied in at build time). Secrets (Wi-Fi key,
 # root password, SSH host keys) are NOT in the image: Wi-Fi stays off and
 # the root password is random until apply-site.sh pushes them over SSH.
-[ -f /etc/shed-ap.conf ] || exit 0
-. /etc/shed-ap.conf
+[ -f /etc/ap.conf ] || exit 0
+. /etc/ap.conf
+
+# An AP doesn't route, hand out addresses or filter. Upgrades re-enable these
+# even when they keep settings, so do this every time.
+for s in dnsmasq odhcpd firewall; do /etc/init.d/$s disable 2>/dev/null; done
+
+# This script also runs after an upgrade that kept settings. A network name
+# other than the stock one means the AP is already set up: leave it alone.
+uci -q show wireless | grep '\.ssid=' | grep -qv "='OpenWrt'$" && exit 0
 
 uci -q batch <<EOF
 set system.@system[0].hostname='$AP_HOSTNAME'
@@ -58,11 +66,8 @@ done
 
 uci commit
 
-# An AP doesn't route, hand out addresses or filter.
-for s in dnsmasq odhcpd firewall; do /etc/init.d/$s disable 2>/dev/null; done
-
 # Lock the web UI with a random root password until the real one is applied.
-pw=$(head -c 24 /dev/urandom | base64)
+pw=$(head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1)
 printf '%s\n%s\n' "$pw" "$pw" | passwd root >/dev/null 2>&1
 
 exit 0

@@ -9,7 +9,7 @@
 -wpad-basic-mbedtls
 wpad-mbedtls
 
-# Band steering between the house router and this AP
+# Band steering between the main router and this AP
 usteer
 luci-app-usteer
 
@@ -17,5 +17,5 @@ luci-app-usteer
 luci
 luci-ssl
 
-# Client counts for the Pi's dashboard (wifi-status.sh runs iwinfo over SSH)
+# Command-line radio and client info
 iwinfo

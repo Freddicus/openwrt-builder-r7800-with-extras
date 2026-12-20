@@ -1,7 +1,7 @@
 # OpenWrt Image Builder for the Netgear R7800 (ipq806x/generic).
 # No compiling: the Image Builder assembles official, signed packages into a
-# custom image in a few minutes. It is x86_64-only; on an ARM host (Raspberry
-# Pi) Docker runs it under emulation (see build.sh).
+# custom image in a few minutes. It is x86_64-only; on an
+# ARM host Docker runs it under emulation (see build.sh).
 FROM --platform=linux/amd64 debian:bookworm-slim
 
 ARG OPENWRT_VERSION=25.12.6
