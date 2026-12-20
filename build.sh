@@ -1,23 +1,30 @@
 #!/bin/sh
-# Build the shed AP image. Used by GitHub Actions; also works on any x86_64
-# Linux box with Docker (on an ARM host it needs amd64 emulation).
+# Build the AP image. Used by GitHub Actions; also works on any x86_64 Linux
+# machine with Docker (an ARM host needs amd64 emulation).
 #
-#   SSH_AUTHORIZED_KEYS="ssh-ed25519 AAAA... me@host" ./build.sh
+#   SSH_AUTHORIZED_KEYS="$(cat ~/.ssh/id_ed25519.pub)" ./build.sh
 #
 # Output lands in ./out/. The image contains no secrets.
 set -eu
 cd "$(dirname "$0")"
 
-rm -rf .render out && mkdir -p .render out
-cp -a files .render/files
-cp ap.conf .render/files/etc/shed-ap.conf
-if [ -n "${SSH_AUTHORIZED_KEYS:-}" ]; then
-	mkdir -p .render/files/etc/dropbear
-	printf '%s\n' "$SSH_AUTHORIZED_KEYS" > .render/files/etc/dropbear/authorized_keys
-	chmod 600 .render/files/etc/dropbear/authorized_keys
-else
-	echo "WARNING: no SSH_AUTHORIZED_KEYS; the image will only allow web/console access" >&2
+# The image only accepts SSH keys and has a random root password, so building
+# one without a key would lock you out. Key comments (often an email address)
+# are dropped.
+keys=$(printf '%s\n' "${SSH_AUTHORIZED_KEYS:-}" |
+	sed -nE 's/^(.*((ssh|ecdsa|sk)-[^ ]+) +[A-Za-z0-9+\/=]+).*$/\1/p')
+if [ -z "$keys" ]; then
+	echo "Set SSH_AUTHORIZED_KEYS to at least one public key (see README.md)." >&2
+	exit 1
 fi
+
+rm -rf .render out
+mkdir -p .render out
+cp -a files .render/files
+cp ap.conf .render/files/etc/ap.conf
+mkdir -p .render/files/etc/dropbear
+printf '%s\n' "$keys" > .render/files/etc/dropbear/authorized_keys
+chmod 600 .render/files/etc/dropbear/authorized_keys
 chmod 755 .render/files/etc/uci-defaults/*
 
 docker build --platform linux/amd64 -t r7800-imagebuilder .

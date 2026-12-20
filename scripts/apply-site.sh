@@ -1,11 +1,11 @@
 #!/bin/sh
-# Run AFTER flashing, once the AP answers at its address. Pushes the secrets
-# from capture-site.sh over SSH (on stdin, never in arguments), then turns
-# Wi-Fi on. Restoring the old host keys means existing known_hosts entries
-# (e.g. the dashboard's wifi-status.sh) keep working.
+# Run AFTER a clean install, once the AP answers at its address. Pushes the
+# settings from capture-site.sh over SSH (on stdin, never in arguments), then
+# turns Wi-Fi on. Restoring the old SSH host keys keeps known_hosts valid.
 set -eu
-AP="${AP:-root@192.168.1.2}"
-SITE="${SITE:-/etc/shed-ap-site}"
+. "$(dirname "$0")/../ap.conf"
+AP="${AP:-root@$AP_IP}"
+SITE="${SITE:-/etc/r7800-ap-site}"
 sudo test -s "$SITE/key" || { echo "No captured settings in $SITE" >&2; exit 1; }
 
 # The freshly flashed AP has new, temporary host keys, so skip the
@@ -32,11 +32,18 @@ sudo tar -cz -C "$SITE" . | ssh -o BatchMode=yes \
 		uci -q delete wireless.default_$r.maclist || true
 		for m in $(cat $d/deny_$band); do uci add_list wireless.default_$r.maclist="$m"; done
 	done
-	uci commit wireless
+	for o in hostname zonename timezone; do
+		if [ -s $d/$o ]; then uci set system.@system[0].$o="$(cat $d/$o)"; fi
+	done
+	if [ -s $d/dns ]; then
+		uci -q delete network.lan.dns || true
+		for s in $(cat $d/dns); do uci add_list network.lan.dns="$s"; done
+	fi
+	uci commit
 	h=$(cat $d/root_hash)
 	[ -n "$h" ] && sed -i "s|^root:[^:]*:|root:$h:|" /etc/shadow
 	cp $d/dropbear_*_host_key /etc/dropbear/ && chmod 600 /etc/dropbear/dropbear_*_host_key
 	rm -rf $d
-	wifi reload
-	( sleep 2; /etc/init.d/dropbear restart ) >/dev/null 2>&1 &
-	echo "Applied: Wi-Fi on, root password and host keys restored."'
+	/etc/init.d/system reload
+	( sleep 2; /etc/init.d/network reload; wifi reload; /etc/init.d/dropbear restart ) >/dev/null 2>&1 &
+	echo "Applied: Wi-Fi on, settings, root password and host keys restored."'
