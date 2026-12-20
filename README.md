@@ -83,4 +83,5 @@ IP 192.168.1.50/24 and try `ssh root@192.168.1.2`. Failing that, use
 
 - **Network, radios:** `ap.conf`
 - **Packages:** `packages.txt` (a leading `-` removes a default package)
-- **OpenWrt version:** `OPENWRT_VERSION` in the `Dockerfile`
+- **OpenWrt version:** `OPENWRT_VERSION` in the `Dockerfile`, or the
+  `openwrt_version` box when you run the workflow by hand

@@ -4,6 +4,7 @@
 #
 #   SSH_AUTHORIZED_KEYS="$(cat ~/.ssh/id_ed25519.pub)" ./build.sh
 #
+# Set OPENWRT_VERSION to override the version in the Dockerfile.
 # Output lands in ./out/. The image contains no secrets.
 set -eu
 cd "$(dirname "$0")"
@@ -27,7 +28,8 @@ printf '%s\n' "$keys" > .render/files/etc/dropbear/authorized_keys
 chmod 600 .render/files/etc/dropbear/authorized_keys
 chmod 755 .render/files/etc/uci-defaults/*
 
-docker build --platform linux/amd64 -t r7800-imagebuilder .
+docker build --platform linux/amd64 -t r7800-imagebuilder \
+	${OPENWRT_VERSION:+--build-arg "OPENWRT_VERSION=$OPENWRT_VERSION"} .
 docker run --rm --platform linux/amd64 \
 	-v "$PWD/.render/files:/files:ro" -v "$PWD/out:/out" \
 	r7800-imagebuilder

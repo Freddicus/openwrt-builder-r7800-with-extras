@@ -7,6 +7,10 @@ on:
   pull_request:
     paths-ignore: ['**.md', LICENSE]
   workflow_dispatch:
+    inputs:
+      openwrt_version:
+        description: OpenWrt version (empty uses the Dockerfile's)
+        required: false
 
 permissions:
   contents: read
@@ -53,6 +57,8 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build
+        env:
+          OPENWRT_VERSION: ${{ inputs.openwrt_version }}
         run: ./build.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
