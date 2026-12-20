@@ -31,7 +31,7 @@ firewall, and allows SSH by key only.
 2. Add a repository **variable** (not a secret) named `SSH_AUTHORIZED_KEYS`
    holding your public key: Settings → Secrets and variables → Actions →
    Variables.
-3. Push to `master`, or run the *Build image* workflow by hand. The image is
+3. Push to `main`, or run the *Build image* workflow by hand. The image is
    the run's `r7800-ap` artifact, kept for 30 days.
 
 Pull requests only check that the image builds; they don't produce one.
