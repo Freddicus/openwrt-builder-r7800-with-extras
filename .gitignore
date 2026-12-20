@@ -1,1 +1,6 @@
-bin
+# Build output and rendered overlay
+out/
+.render/
+# Never commit site secrets
+site/
+*.env
